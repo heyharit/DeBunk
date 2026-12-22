@@ -43,8 +43,14 @@ class SemPlannerEngine {
     required List<ScheduleEntry> schedule,
     required int targetPercentage,
   }) {
-    if (semesterEndDate == null || schedule.isEmpty) {
+    if (semesterEndDate == null && schedule.isEmpty) {
       throw Exception("No data found in Sem Calendar or Schedule. Please set your semester dates and weekly timetable first.");
+    }
+    if (semesterEndDate == null) {
+      throw Exception("Semester dates not found. Please set your semester start and end dates first.");
+    }
+    if (schedule.isEmpty) {
+      throw Exception("Weekly timetable is empty. Please set your class schedule first.");
     }
 
     final now = DateTime.now();

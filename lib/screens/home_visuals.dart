@@ -135,6 +135,7 @@ class HomeVisuals {
     AttendanceProvider provider,
   ) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final String dataSourceStatus =
         provider.fileName ??
         (provider.rawData.isNotEmpty ? "Pasted Data" : "No Data Loaded");
@@ -144,95 +145,628 @@ class HomeVisuals {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Input Attendance Data',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+          // --- Mode Switcher Tabs ---
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withOpacity(0.06)
+                  : Colors.black.withOpacity(0.04),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withOpacity(0.08)
+                    : Colors.black.withOpacity(0.05),
               ),
-              IconButton(
-                icon: Icon(
-                  state.showRawDataInput
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
-                  size: 20,
-                  color: theme.colorScheme.secondary,
+            ),
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      state.updateState(() => state.inputMode = 0);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: state.inputMode == 0
+                            ? theme.colorScheme.primary.withOpacity(0.18)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: state.inputMode == 0
+                            ? Border.all(
+                                color: theme.colorScheme.primary.withOpacity(0.5),
+                              )
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.content_paste_rounded,
+                            size: 15,
+                            color: state.inputMode == 0
+                                ? theme.colorScheme.primary
+                                : theme.hintColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'ERP Data',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: state.inputMode == 0
+                                  ? theme.colorScheme.primary
+                                  : theme.hintColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                onPressed: () => state.setState(
-                  () => state.showRawDataInput = !state.showRawDataInput,
+                const SizedBox(width: 4),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      state.updateState(() => state.inputMode = 1);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: state.inputMode == 1
+                            ? theme.colorScheme.primary.withOpacity(0.18)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: state.inputMode == 1
+                            ? Border.all(
+                                color: theme.colorScheme.primary.withOpacity(0.5),
+                              )
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calculate_rounded,
+                            size: 16,
+                            color: state.inputMode == 1
+                                ? theme.colorScheme.primary
+                                : theme.hintColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Quick DeBunk',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: state.inputMode == 1
+                                  ? theme.colorScheme.primary
+                                  : theme.hintColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          AnimatedCrossFade(
-            firstChild: TextField(
-              controller: state.rawDataController,
-              maxLines: 8,
-              minLines: 5,
-              decoration: InputDecoration(
-                hintText: 'Paste or type attendance data...',
-                filled: true,
-                fillColor: theme.colorScheme.surfaceVariant.withOpacity(0.3),
-                contentPadding: const EdgeInsets.all(16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16), // Softer corners
-                  borderSide: BorderSide.none, // Clean, borderless look
+
+          if (state.inputMode == 0) ...[
+            // --- Standard Paste / Dropzone View ---
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Input Attendance Data',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(
-                    color: theme.colorScheme.primary.withOpacity(0.5),
-                    width: 2,
+                IconButton(
+                  icon: Icon(
+                    state.showRawDataInput
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 20,
+                    color: theme.colorScheme.secondary,
+                  ),
+                  onPressed: () => state.updateState(
+                    () => state.showRawDataInput = !state.showRawDataInput,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            AnimatedCrossFade(
+              firstChild: TextField(
+                controller: state.rawDataController,
+                maxLines: 8,
+                minLines: 5,
+                decoration: InputDecoration(
+                  hintText: 'Paste or type attendance data...',
+                  filled: true,
+                  fillColor: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                  contentPadding: const EdgeInsets.all(16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16), // Softer corners
+                    borderSide: BorderSide.none, // Clean, borderless look
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide(
+                      color: theme.colorScheme.primary.withOpacity(0.5),
+                      width: 2,
+                    ),
+                  ),
+                ),
+                onChanged: provider.updateRawDataWithoutCalc,
+              ),
+              secondChild: _buildSplitActionBox(state, context, provider),
+              crossFadeState: state.showRawDataInput
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
+              duration: const Duration(milliseconds: 250),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10.0, bottom: 4.0),
+              child: Center(
+                child: Text(
+                  'Source: $dataSourceStatus',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.hintColor,
                   ),
                 ),
               ),
-              onChanged: provider.updateRawDataWithoutCalc,
             ),
-            secondChild: const DropzoneWidget(),
-            crossFadeState: state.showRawDataInput
-                ? CrossFadeState.showFirst
-                : CrossFadeState.showSecond,
-            duration: const Duration(milliseconds: 250),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
-            child: Center(
-              child: Text(
-                'Source: $dataSourceStatus',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.hintColor,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              OutlinedButton.icon(
+            const SizedBox(height: 10),
+            Center(
+              child: OutlinedButton.icon(
                 icon: const Icon(Icons.save_alt_rounded, size: 18),
                 label: const Text('Saves'),
                 onPressed: provider.isLoading
                     ? null
                     : () => _showSavesModal(context),
               ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.content_paste_rounded, size: 18),
-                label: const Text('Paste'),
-                onPressed: provider.isLoading
-                    ? null
-                    : () => HomeLogic.handlePaste(state),
-              ),
-            ],
-          ),
+            ),
+          ] else ...[
+            // --- Quick Numbers View ---
+            _buildQuickNumbersContent(state, context, provider),
+          ],
         ],
       ),
     );
+  }
+
+  static Widget _buildSplitActionBox(
+    HomePageState state,
+    BuildContext context,
+    AttendanceProvider provider,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Row(
+      children: [
+        // Left Side: PASTE FROM CLIPBOARD
+        Expanded(
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              HomeLogic.handlePaste(state);
+            },
+            borderRadius: BorderRadius.circular(16.0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 24.0,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16.0),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withOpacity(0.35),
+                  width: 1.5,
+                ),
+                gradient: LinearGradient(
+                  colors: [
+                    theme.colorScheme.primary.withOpacity(isDark ? 0.18 : 0.08),
+                    theme.colorScheme.primary.withOpacity(isDark ? 0.06 : 0.02),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: theme.colorScheme.primary.withOpacity(0.15),
+                    ),
+                    child: Icon(
+                      Icons.content_paste_rounded,
+                      size: 28.0,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12.0),
+                  Text(
+                    'Paste Data',
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4.0),
+                  Text(
+                    'From clipboard',
+                    style: TextStyle(
+                      color: theme.hintColor,
+                      fontSize: 11,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        // Right Side: UPLOAD FILE
+        Expanded(
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              DropzoneWidget.pickFile(context);
+            },
+            borderRadius: BorderRadius.circular(16.0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 24.0,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16.0),
+                border: Border.all(
+                  color: Colors.blueAccent.withOpacity(0.35),
+                  width: 1.5,
+                ),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.blueAccent.withOpacity(isDark ? 0.18 : 0.08),
+                    Colors.blueAccent.withOpacity(isDark ? 0.06 : 0.02),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.blueAccent.withOpacity(0.15),
+                    ),
+                    child: const Icon(
+                      Icons.cloud_upload_outlined,
+                      size: 28.0,
+                      color: Colors.blueAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 12.0),
+                  const Text(
+                    'Upload File',
+                    style: TextStyle(
+                      color: Colors.blueAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4.0),
+                  Text(
+                    '.csv, .txt, .xlsx',
+                    style: TextStyle(
+                      color: theme.hintColor,
+                      fontSize: 11,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static Widget _buildQuickNumbersContent(
+    HomePageState state,
+    BuildContext context,
+    AttendanceProvider provider,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    double present = 0;
+    double absent = 0;
+    double total = 0;
+
+    final pInput = double.tryParse(state.quickPresentController.text);
+    final aInput = double.tryParse(state.quickAbsentController.text);
+    final tInput = double.tryParse(state.quickTotalController.text);
+
+    if (state.quickNumbersMode == 0) {
+      // Present & Total
+      present = pInput ?? 0;
+      total = tInput ?? 0;
+      absent = (total - present).clamp(0, double.infinity);
+    } else if (state.quickNumbersMode == 1) {
+      // Present & Absent
+      present = pInput ?? 0;
+      absent = aInput ?? 0;
+      total = present + absent;
+    } else {
+      // Absent & Total
+      absent = aInput ?? 0;
+      total = tInput ?? 0;
+      present = (total - absent).clamp(0, double.infinity);
+    }
+
+    final bool hasValidNumbers = total > 0 && present <= total && present >= 0;
+    final double pct = total > 0 ? (present / total * 100) : 0.0;
+    final bool isAboveTarget = pct >= provider.targetPercentage;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ChoiceChip(
+                  label: const Text('Present & Total'),
+                  selected: state.quickNumbersMode == 0,
+                  onSelected: (sel) {
+                    if (sel) {
+                      HapticFeedback.selectionClick();
+                      state.updateState(() => state.quickNumbersMode = 0);
+                    }
+                  },
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
+                  label: const Text('Present & Absent'),
+                  selected: state.quickNumbersMode == 1,
+                  onSelected: (sel) {
+                    if (sel) {
+                      HapticFeedback.selectionClick();
+                      state.updateState(() => state.quickNumbersMode = 1);
+                    }
+                  },
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
+                  label: const Text('Absent & Total'),
+                  selected: state.quickNumbersMode == 2,
+                  onSelected: (sel) {
+                    if (sel) {
+                      HapticFeedback.selectionClick();
+                      state.updateState(() => state.quickNumbersMode = 2);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        Row(
+          children: [
+            if (state.quickNumbersMode == 0 || state.quickNumbersMode == 1) ...[
+              Expanded(
+                child: TextField(
+                  controller: state.quickPresentController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => state.updateState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Present (P)',
+                    hintText: 'e.g. 45',
+                    prefixIcon: const Icon(
+                      Icons.check_circle_outline_rounded,
+                      color: Colors.green,
+                      size: 20,
+                    ),
+                    filled: true,
+                    fillColor:
+                        theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            if (state.quickNumbersMode == 1 || state.quickNumbersMode == 2) ...[
+              Expanded(
+                child: TextField(
+                  controller: state.quickAbsentController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => state.updateState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Absent (A)',
+                    hintText: 'e.g. 15',
+                    prefixIcon: const Icon(
+                      Icons.cancel_outlined,
+                      color: Colors.redAccent,
+                      size: 20,
+                    ),
+                    filled: true,
+                    fillColor:
+                        theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              if (state.quickNumbersMode == 2) const SizedBox(width: 10),
+            ],
+            if (state.quickNumbersMode == 0 || state.quickNumbersMode == 2) ...[
+              Expanded(
+                child: TextField(
+                  controller: state.quickTotalController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => state.updateState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Total (T)',
+                    hintText: 'e.g. 60',
+                    prefixIcon: const Icon(
+                      Icons.school_outlined,
+                      color: Colors.blueAccent,
+                      size: 20,
+                    ),
+                    filled: true,
+                    fillColor:
+                        theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: hasValidNumbers
+                ? (isAboveTarget ? Colors.teal : Colors.orange)
+                    .withOpacity(isDark ? 0.15 : 0.08)
+                : (isDark
+                    ? Colors.white.withOpacity(0.04)
+                    : Colors.black.withOpacity(0.03)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: hasValidNumbers
+                  ? (isAboveTarget ? Colors.teal : Colors.orange)
+                      .withOpacity(0.4)
+                  : theme.dividerColor.withOpacity(0.15),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                hasValidNumbers
+                    ? (isAboveTarget
+                        ? Icons.check_circle_rounded
+                        : Icons.info_outline_rounded)
+                    : Icons.calculate_outlined,
+                size: 16,
+                color: hasValidNumbers
+                    ? (isAboveTarget ? Colors.teal : Colors.orange)
+                    : theme.hintColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasValidNumbers
+                      ? '${pct.toStringAsFixed(1)}% Standing  •  ${_formatNum(present)} / ${_formatNum(total)} classes (${_formatNum(absent)} bunked)'
+                      : (pInput != null && tInput != null && pInput > tInput
+                          ? 'Present classes cannot exceed total conducted classes.'
+                          : 'Enter your attendance numbers above to calculate.'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: hasValidNumbers
+                        ? (isDark
+                            ? (isAboveTarget
+                                ? Colors.tealAccent
+                                : Colors.orange.shade200)
+                            : (isAboveTarget
+                                ? Colors.teal.shade800
+                                : Colors.orange.shade900))
+                        : theme.hintColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        Row(
+          children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.save_alt_rounded, size: 18),
+              label: const Text('Saves'),
+              onPressed:
+                  provider.isLoading ? null : () => _showSavesModal(context),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.flash_on_rounded, size: 18),
+                label: const Text(
+                  'Calculate Insights',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                onPressed: hasValidNumbers
+                    ? () => HomeLogic.handleDirectCalculate(
+                          state: state,
+                          present: present,
+                          absent: absent,
+                          total: total,
+                        )
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _formatNum(double val) {
+    if (val % 1 == 0) return val.toInt().toString();
+    return val.toStringAsFixed(1);
   }
 
   static Widget buildGaugeSection(
@@ -578,7 +1112,13 @@ class HomeVisuals {
             ],
           ),
         if (!provider.isLoading && provider.isUnrecognizedFormat)
-          UnrecognizedFormatCard(rawData: provider.rawInputSnapshot)
+          UnrecognizedFormatCard(
+            rawData: provider.rawInputSnapshot,
+            onUseQuickCalculator: () {
+              state.updateState(() => state.inputMode = 1);
+              state.scrollToTop();
+            },
+          )
         else if (!provider.isLoading && provider.errorMessage != null)
           _buildErrorBox(context, provider.errorMessage!),
       ],
@@ -657,7 +1197,7 @@ class HomeVisuals {
   ) {
     return GestureDetector(
       onTap: () {
-        state.setState(() => state.editingTarget = true);
+        state.updateState(() => state.editingTarget = true);
         state.targetFocusNode.requestFocus();
       },
       onHorizontalDragUpdate: (details) {

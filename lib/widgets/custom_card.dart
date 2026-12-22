@@ -25,47 +25,50 @@ class CustomCard extends StatelessWidget {
         ? (isDarkMode ? Colors.white.withOpacity(0.04) : Colors.white)
         : null;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: gradient,
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(24.0), // Premium rounded corners
-          // ✨ PREMIUM TOUCH: Inner rim lighting (Glassmorphism)
-          border: Border.all(
-            color: isDarkMode
-                ? Colors.white.withOpacity(0.08)
-                : Colors.black.withOpacity(0.04),
-            width: 1.5,
-          ),
-
-          // ✨ PREMIUM TOUCH: Deep, ambient drop shadow
-          boxShadow: [
-            if (gradient == null && !isDarkMode) ...[
-              BoxShadow(
-                color: Colors.black.withOpacity(0.06),
-                blurRadius: 24,
-                spreadRadius: -4,
-                offset: const Offset(0, 10),
-              ),
-            ] else if (isDarkMode && gradient == null) ...[
-              BoxShadow(
-                color: Colors.black.withOpacity(0.4),
-                blurRadius: 30,
-                spreadRadius: -6,
-                offset: const Offset(0, 12),
-              ),
-            ],
-          ],
+    return Container(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(24.0), // Premium rounded corners
+        // ✨ PREMIUM TOUCH: Inner rim lighting (Glassmorphism)
+        border: Border.all(
+          color: isDarkMode
+              ? Colors.white.withOpacity(0.08)
+              : Colors.black.withOpacity(0.04),
+          width: 1.5,
         ),
-        clipBehavior:
-            Clip.antiAlias, // Ensures internal elements respect the 24px curve
-        child: Padding(
-          padding:
-              padding ??
-              const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
-          child: child,
+
+        // ✨ PREMIUM TOUCH: Deep, ambient drop shadow
+        boxShadow: [
+          if (gradient == null && !isDarkMode) ...[
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 24,
+              spreadRadius: -4,
+              offset: const Offset(0, 10),
+            ),
+          ] else if (isDarkMode && gradient == null) ...[
+            BoxShadow(
+              color: Colors.black.withOpacity(0.4),
+              blurRadius: 30,
+              spreadRadius: -6,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ],
+      ),
+      child: Material(
+        color: gradient == null ? (backgroundColor ?? Colors.transparent) : Colors.transparent,
+        borderRadius: BorderRadius.circular(24.0),
+        clipBehavior: Clip.antiAlias, // Ensures internal elements respect the 24px curve
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24.0),
+          child: Padding(
+            padding:
+                padding ??
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
+            child: child,
+          ),
         ),
       ),
     );

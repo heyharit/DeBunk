@@ -31,27 +31,219 @@ class CalculationOutput {
   });
 }
 
+/// Top-level function to parse standalone Event / Fest tables (e.g. Techpravah)
+/// included on ERP portals that are not part of regular lecture logs.
+Map<String, SubjectStatsDetailed> parseEventsTopLevel(List<String> lines) {
+  final Map<String, SubjectStatsDetailed> eventStats = {};
+  final splitter = RegExp(r'\t| {2,}|,(?=(?:[^"]*"[^"]*")*[^"]*$)');
+
+  int eventHeaderIdx = -1;
+  for (int i = 0; i < lines.length; i++) {
+    final lower = lines[i].toLowerCase();
+    if (lower.contains('event') &&
+        (lower.contains('present') ||
+            lower.contains('total') ||
+            lower.contains('hours') ||
+            lower.contains('dates'))) {
+      eventHeaderIdx = i;
+      break;
+    }
+  }
+
+  if (eventHeaderIdx == -1) return eventStats;
+
+  final headerParts = lines[eventHeaderIdx]
+      .split(splitter)
+      .map((h) => h.trim().replaceAll('"', '').toLowerCase())
+      .toList();
+
+  int eventNameIdx = headerParts.indexWhere((h) => h.contains('event'));
+  int presentIdx = headerParts.indexWhere((h) => h.contains('present'));
+  int absentIdx = headerParts.indexWhere((h) => h.contains('absent'));
+  int totalIdx = headerParts.indexWhere((h) => h.contains('total'));
+
+  // If tab splitting was corrupted by spaces, fall back to whitespace split
+  if (presentIdx == -1 && totalIdx == -1) {
+    final spaceParts = lines[eventHeaderIdx]
+        .split(RegExp(r'\s+'))
+        .map((h) => h.trim().toLowerCase())
+        .toList();
+    eventNameIdx = 0;
+    presentIdx = spaceParts.indexWhere((h) => h.contains('present'));
+    absentIdx = spaceParts.indexWhere((h) => h.contains('absent'));
+    totalIdx = spaceParts.indexWhere((h) => h.contains('total'));
+  }
+
+  for (int i = eventHeaderIdx + 1; i < lines.length; i++) {
+    final line = lines[i].trim();
+    if (line.isEmpty) continue;
+    final lower = line.toLowerCase();
+    if (lower.startsWith('search') ||
+        lower.startsWith('#') ||
+        lower.contains('subject')) {
+      break;
+    }
+    // Skip notes / disclaimer rows
+    if (lower.contains('event hours are included') ||
+        lower.contains('aggregate attendance')) {
+      continue;
+    }
+
+    var parts = line
+        .split(splitter)
+        .map((p) => p.trim().replaceAll('"', ''))
+        .where((p) => p.isNotEmpty)
+        .toList();
+
+    if (parts.length < 3) {
+      parts = line.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    }
+
+    if (parts.length < 3) continue;
+
+    String eventName = 'College Event';
+    double? present;
+    double? absent;
+    double? total;
+
+    if (presentIdx != -1 &&
+        presentIdx < parts.length &&
+        totalIdx != -1 &&
+        totalIdx < parts.length) {
+      eventName = parts[eventNameIdx != -1 && eventNameIdx < parts.length
+          ? eventNameIdx
+          : 0];
+      present = double.tryParse(parts[presentIdx]);
+      absent = (absentIdx != -1 && absentIdx < parts.length)
+          ? double.tryParse(parts[absentIdx])
+          : null;
+      total = double.tryParse(parts[totalIdx]);
+    } else {
+      // Heuristic: scan right-to-left for numbers
+      final List<double> numbers = [];
+      int firstNumIdx = parts.length;
+      for (int p = parts.length - 1; p >= 0; p--) {
+        final val = double.tryParse(parts[p]);
+        if (val != null) {
+          numbers.insert(0, val);
+          firstNumIdx = p;
+        } else {
+          if (numbers.length >= 2) break;
+        }
+      }
+
+      if (numbers.length >= 3) {
+        present = numbers[numbers.length - 3];
+        absent = numbers[numbers.length - 2];
+        total = numbers[numbers.length - 1];
+      } else if (numbers.length == 2) {
+        present = numbers[0];
+        total = numbers[1];
+        absent = total - present;
+      }
+
+      if (firstNumIdx > 0) {
+        int nameEnd = firstNumIdx - 1;
+        final dateRegex = RegExp(r'\d{4}[-/]\d{1,2}[-/]\d{1,2}');
+        while (nameEnd > 0 &&
+            (parts[nameEnd] == '-' || dateRegex.hasMatch(parts[nameEnd]))) {
+          nameEnd--;
+        }
+        if (nameEnd >= 0) {
+          eventName = parts.sublist(0, nameEnd + 1).join(' ');
+        }
+      }
+    }
+
+    if (present != null || total != null) {
+      final pVal = present ?? 0.0;
+      final tVal = total ?? ((absent != null) ? (pVal + absent) : pVal);
+      final aVal = absent ?? (tVal - pVal).clamp(0.0, double.infinity);
+
+      if (tVal > 0 || pVal > 0) {
+        final key = "$eventName (Event)";
+        eventStats[key] = SubjectStatsDetailed(
+          name: key,
+          present: pVal,
+          absent: aVal,
+          conducted: tVal,
+          attended: pVal,
+        );
+      }
+    }
+  }
+
+  return eventStats;
+}
+
 /// Top-level function to intelligently detect format and parse data.
 /// Throws an Exception if parsing fails or format is unknown.
 Map<String, SubjectStatsDetailed> parseDataTopLevel(
   String textData,
   String? erpConfigJson,
 ) {
+  final trimmed = textData.trim();
+  if (trimmed.startsWith('DIRECT_ENTRY:') || trimmed.startsWith('MANUAL:')) {
+    final Map<String, SubjectStatsDetailed> directStats = {};
+    double present = 0.0;
+    double absent = 0.0;
+    double total = 0.0;
+
+    final regexPresent = RegExp(r'present=([\d.]+)');
+    final regexAbsent = RegExp(r'absent=([\d.]+)');
+    final regexTotal = RegExp(r'total=([\d.]+)');
+
+    final matchP = regexPresent.firstMatch(trimmed);
+    final matchA = regexAbsent.firstMatch(trimmed);
+    final matchT = regexTotal.firstMatch(trimmed);
+
+    if (matchP != null) present = double.tryParse(matchP.group(1)!) ?? 0.0;
+    if (matchA != null) absent = double.tryParse(matchA.group(1)!) ?? 0.0;
+    if (matchT != null) total = double.tryParse(matchT.group(1)!) ?? 0.0;
+
+    if (total <= 0 && (present > 0 || absent > 0)) {
+      total = present + absent;
+    }
+    if (absent <= 0 && total > present) {
+      absent = total - present;
+    }
+
+    if (total > 0) {
+      directStats['Overall Attendance'] = SubjectStatsDetailed(
+        name: 'Overall Attendance',
+        attended: present,
+        conducted: total,
+        present: present,
+        absent: absent,
+      );
+      return directStats;
+    }
+  }
   final lines = textData
       .split('\n')
       .map((line) => line.trim().replaceAll('\r', ''))
       .where((line) => line.isNotEmpty)
       .toList();
+
+  // ✨ Auto-detect any Event / Fest section present before/around the subject table
+  final eventStats = parseEventsTopLevel(lines);
+
   final headerRowIndex = lines.indexWhere(
     (line) => line.toLowerCase().contains('subject'),
   );
 
   if (headerRowIndex == -1) {
+    if (eventStats.isNotEmpty) {
+      return eventStats;
+    }
     throw Exception("Could not find a header row containing 'Subject'.");
   }
 
   final relevantLines = lines.sublist(headerRowIndex);
   if (relevantLines.length < 2) {
+    if (eventStats.isNotEmpty) {
+      return eventStats;
+    }
     // Need header + at least one data row
     throw Exception(
       "Data must contain at least one data row below the identified header.",
@@ -105,7 +297,17 @@ Map<String, SubjectStatsDetailed> parseDataTopLevel(
 
   // Check result after parsing attempts
   if (parsedStats == null || parsedStats.isEmpty) {
+    if (eventStats.isNotEmpty) {
+      return eventStats;
+    }
     throw Exception("Parsing completed but yielded no valid subject data.");
+  }
+
+  // ✨ Merge detected Event / Fest hours into parsed subject stats!
+  if (eventStats.isNotEmpty) {
+    for (final entry in eventStats.entries) {
+      parsedStats[entry.key] = entry.value;
+    }
   }
 
   return parsedStats;
@@ -712,7 +914,8 @@ CalculationOutput performCalculation(ComputeInput input) {
     if (maxDrop < 0) {
       final deficit = (targetDecimal * totalConducted) - totalAttended;
       if (1 - targetDecimal > 0) {
-        requiredClasses = (deficit / (1 - targetDecimal)).ceil();
+        final exact = double.parse((deficit / (1 - targetDecimal)).toStringAsPrecision(10));
+        requiredClasses = exact.ceil();
       } else {
         requiredClasses =
             99999; // Indicate practically unreachable if target is 100%

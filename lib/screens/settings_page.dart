@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as dart_ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,18 +11,16 @@ import 'package:bunkmate/mixins/scroll_to_top_mixin.dart';
 import 'package:bunkmate/helpers/toast_helper.dart';
 import 'package:bunkmate/screens/schedule_page.dart';
 import 'package:bunkmate/providers/ad_provider.dart';
-import 'package:flutter/foundation.dart';
 import 'package:bunkmate/settings/settings_coordinator.dart';
 import 'package:bunkmate/services/remote_config_service.dart';
-import 'package:bunkmate/helpers/ad_helper.dart';
 import 'package:bunkmate/helpers/update_result.dart';
 import 'package:bunkmate/screens/bunker.dart';
 import 'dart:math';
 import 'package:bunkmate/widgets/whats_new_list.dart';
 import 'package:bunkmate/widgets/premium_sheet.dart';
 import 'package:bunkmate/providers/premium_provider.dart';
-import 'package:bunkmate/widgets/genz_guide_sheet.dart';
-import 'package:flutter_dynamic_icon_plus/flutter_dynamic_icon_plus.dart';
+import 'package:bunkmate/widgets/debunk_tour_modal.dart';
+import 'package:bunkmate/widgets/student_handbook_sheet.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -38,6 +35,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
   late final SettingsCoordinator coordinator;
   late final String _footerQuote;
   bool _easterEggTriggered = false;
+  final Set<String> _expandedSections = {'general'};
 
   static const _quotes = [
     'Attendance is temporary.\nGrades are forever.',
@@ -215,6 +213,8 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
         ? remoteConfig.whatsNewTitle
         : 'Release Notes ✨';
 
+    if (whatsNewItems.isEmpty) return;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -222,27 +222,31 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return Container(
-          padding: const EdgeInsets.all(24),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.82,
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           decoration: BoxDecoration(
             color: theme.scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
                   child: Container(
-                    width: 40,
-                    height: 4,
+                    width: 44,
+                    height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
+                      color: Colors.grey.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
                 Text(
                   whatsNewTitle,
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -251,7 +255,15 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
                   ),
                 ),
                 const SizedBox(height: 16),
-                WhatsNewList(items: whatsNewItems),
+                Flexible(
+                  child: Scrollbar(
+                    thumbVisibility: whatsNewItems.length > 2,
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: WhatsNewList(items: whatsNewItems),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -260,12 +272,12 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     child: const Text(
-                      "Awesome!",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      "Awesome! 🚀",
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                   ),
                 ),
@@ -290,153 +302,212 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
 
     showDialog(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: !forceUpdate,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         final isDark = theme.brightness == Brightness.dark;
 
-        return WillPopScope(
-          onWillPop: () async => !forceUpdate,
+        return PopScope(
+          canPop: !forceUpdate,
           child: Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
             ),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? [
-                          Colors.green.shade900.withOpacity(0.35),
-                          Colors.green.shade800.withOpacity(0.15),
-                        ]
-                      : [
-                          Colors.green.shade100.withOpacity(0.6),
-                          Colors.green.shade50.withOpacity(0.3),
-                        ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.84,
+                maxWidth: 420,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.green.withOpacity(0.15),
-                    ),
-                    child: const Icon(
-                      Icons.system_update_alt_rounded,
-                      size: 38,
-                      color: Colors.green,
-                    ),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? (forceUpdate
+                            ? [
+                                Colors.red.shade900.withValues(alpha: 0.45),
+                                Colors.orange.shade800.withValues(alpha: 0.18),
+                              ]
+                            : [
+                                Colors.green.shade900.withValues(alpha: 0.35),
+                                Colors.teal.shade800.withValues(alpha: 0.15),
+                              ])
+                        : (forceUpdate
+                            ? [
+                                Colors.red.shade100.withValues(alpha: 0.75),
+                                Colors.orange.shade50.withValues(alpha: 0.35),
+                              ]
+                            : [
+                                Colors.green.shade100.withValues(alpha: 0.6),
+                                Colors.teal.shade50.withValues(alpha: 0.3),
+                              ]),
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    forceUpdate ? 'Update Required' : 'Update Available',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: forceUpdate ? Colors.red : null,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (forceUpdate)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        'This version is no longer supported.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.redAccent,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Version $latestVersionName',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green.shade700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Text(
-                          whatsNewTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 📜 Scrollable content (Header + Changelog)
+                    Flexible(
+                      child: Scrollbar(
+                        thumbVisibility: whatsNewItems.length > 2,
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(22, 26, 22, 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: (forceUpdate ? Colors.red : Colors.green)
+                                      .withValues(alpha: 0.18),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (forceUpdate ? Colors.red : Colors.green)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 22,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  Icons.system_update_alt_rounded,
+                                  size: 40,
+                                  color: forceUpdate ? Colors.redAccent : Colors.green,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                forceUpdate ? 'Update Required' : 'Update Available ✨',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: forceUpdate
+                                      ? Colors.redAccent
+                                      : (isDark
+                                          ? Colors.greenAccent.shade400
+                                          : Colors.green.shade800),
+                                  letterSpacing: 0.3,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                forceUpdate
+                                    ? 'This version of DeBunk is no longer supported.'
+                                    : 'A new version of DeBunk is ready with exciting updates & improvements!',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.hintColor,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 14),
+                              if (latestVersionName.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: (forceUpdate ? Colors.red : Colors.green)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                  child: Text(
+                                    'Latest version $latestVersionName',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: forceUpdate
+                                          ? Colors.red.shade300
+                                          : (isDark
+                                              ? Colors.greenAccent.shade200
+                                              : Colors.green.shade700),
+                                    ),
+                                  ),
+                                ),
+                              if (whatsNewItems.isNotEmpty) ...[
+                                const SizedBox(height: 20),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    whatsNewTitle,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                WhatsNewList(items: whatsNewItems),
+                              ],
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      WhatsNewList(items: whatsNewItems),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-                  Row(
-                    children: [
-                      if (!forceUpdate)
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                    ),
+
+                    // 🔘 Pinned Action Buttons (Always visible and accessible)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+                      child: Row(
+                        children: [
+                          if (!forceUpdate)
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Later',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
                               ),
                             ),
-                            child: const Text(
-                              'Later',
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                          if (!forceUpdate) const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              icon: const Icon(Icons.download_rounded, size: 18),
+                              label: Text(
+                                forceUpdate ? 'Update Now ⚡' : 'Get it Now 🤟🏻',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: forceUpdate
+                                    ? Colors.red.shade600
+                                    : Colors.green.shade600,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                elevation: 4,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              onPressed: () {
+                                if (updateUrl.isNotEmpty) {
+                                  _launchURL(updateUrl);
+                                } else {
+                                  showErrorToast('Update URL not configured yet.');
+                                }
+                              },
                             ),
                           ),
-                        ),
-                      if (!forceUpdate) const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          icon: const Icon(Icons.download_rounded, size: 18),
-                          label: Text(
-                            forceUpdate ? 'Update Now ⚡' : 'Get it Now 🤟🏻',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: forceUpdate
-                                ? Colors.red.shade600
-                                : Colors.green.shade600,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: () {
-                            if (updateUrl.isNotEmpty) {
-                              _launchURL(updateUrl);
-                            } else {
-                              showErrorToast('Update URL not configured yet.');
-                            }
-                          },
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -485,6 +556,143 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w900,
               letterSpacing: -0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _getLaunchOptionLabel(AppLaunchOption option) {
+    switch (option) {
+      case AppLaunchOption.resume:
+        return 'Resume Last Save';
+      case AppLaunchOption.clipboard:
+        return 'Paste from Clipboard';
+      case AppLaunchOption.none:
+        return 'Start Fresh';
+    }
+  }
+
+  Widget _buildCollapsibleSection({
+    required BuildContext context,
+    required String sectionKey,
+    required String title,
+    required IconData icon,
+    required Color color,
+    required Widget content,
+    String? collapsedSubtitle,
+  }) {
+    final isExpanded = _expandedSections.contains(sectionKey);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                setState(() {
+                  if (isExpanded) {
+                    _expandedSections.remove(sectionKey);
+                  } else {
+                    _expandedSections.add(sectionKey);
+                  }
+                });
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(isDark ? 0.2 : 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withOpacity(isDark ? 0.2 : 0.1),
+                            blurRadius: 10,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                        border: Border.all(
+                          color: color.withOpacity(isDark ? 0.4 : 0.2),
+                          width: 1,
+                        ),
+                      ),
+                      child: Icon(icon, color: color, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          if (!isExpanded && collapsedSubtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              collapsedSubtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.hintColor.withOpacity(0.7),
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0.0,
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeInOutCubic,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withOpacity(0.06)
+                              : Colors.black.withOpacity(0.04),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: theme.hintColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 260),
+            firstCurve: Curves.easeOutCubic,
+            secondCurve: Curves.easeInCubic,
+            sizeCurve: Curves.easeInOutCubic,
+            crossFadeState: isExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
+              child: content,
             ),
           ),
         ],
@@ -574,7 +782,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
 
           const SizedBox(height: 32),
 
-          // --- My Schedule ---
+          // --- My Schedule (Always Open) ---
           _buildSectionHeader(
             context,
             'My Schedule',
@@ -598,43 +806,17 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               },
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
 
-          // --- Support & Lore ---
-          _buildSectionHeader(
-            context,
-            'Support & Lore',
-            Icons.menu_book_rounded,
-            Colors.deepPurple,
-          ),
-          CustomCard(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _buildSettingsTile(
-              context: context,
-              icon: Icons.menu_book_rounded,
-              color: Colors.deepPurple.shade500,
-              title: 'Survival Guide 📖',
-              subtitle: 'How to use this app without failing',
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (ctx) => const GenZGuideSheet(),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 28),
-
-          // --- General ---
-          _buildSectionHeader(
-            context,
-            'General',
-            Icons.tune_rounded,
-            Colors.blueGrey,
-          ),
-          CustomCard(
+          // --- General (Default Expanded) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'general',
+            title: 'General',
+            icon: Icons.tune_rounded,
+            color: Colors.blueGrey,
+            collapsedSubtitle: 'Theme, target & class mode',
+            content: CustomCard(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
               children: [
@@ -824,16 +1006,51 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               ],
             ),
           ),
-          const SizedBox(height: 28),
-
-          // --- On App Launch ---
-          _buildSectionHeader(
-            context,
-            'On App Launch',
-            Icons.rocket_launch_rounded,
-            Colors.orangeAccent,
           ),
-          CustomCard(
+
+          // --- Explore & Guides (Collapsible) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'explore',
+            title: 'Explore & Guides',
+            icon: Icons.explore_rounded,
+            color: Colors.deepPurpleAccent,
+            collapsedSubtitle: 'Tour & student handbook',
+            content: CustomCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                _buildSettingsTile(
+                  context: context,
+                  icon: Icons.auto_awesome_rounded,
+                  color: Colors.deepPurpleAccent,
+                  title: 'DeBunk Feature Tour 🚀',
+                  subtitle: 'Interactive story of key life-saving hacks',
+                  onTap: () => showDeBunkTour(context, isReplay: true),
+                ),
+                const Divider(height: 1, indent: 56, endIndent: 16),
+                _buildSettingsTile(
+                  context: context,
+                  icon: Icons.bolt_rounded,
+                  color: Colors.amber.shade700,
+                  title: 'Student Handbook ⚡',
+                  subtitle: 'Pro-tips, shortcuts & hidden features',
+                  onTap: () => showStudentHandbook(context),
+                ),
+              ],
+            ),
+          ),
+          ),
+
+          // --- On App Launch (Collapsible) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'launch',
+            title: 'On App Launch',
+            icon: Icons.rocket_launch_rounded,
+            color: Colors.orangeAccent,
+            collapsedSubtitle: _getLaunchOptionLabel(settingsProvider.launchOption),
+            content: CustomCard(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
               children: [
@@ -885,16 +1102,17 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               ],
             ),
           ),
-          const SizedBox(height: 28),
-
-          // --- Get in Touch ---
-          _buildSectionHeader(
-            context,
-            'Get in Touch',
-            Icons.forum_rounded,
-            Colors.tealAccent.shade400,
           ),
-          CustomCard(
+
+          // --- Get in Touch (Collapsible) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'touch',
+            title: 'Get in Touch',
+            icon: Icons.forum_rounded,
+            color: Colors.tealAccent.shade400,
+            collapsedSubtitle: 'Community, code & support',
+            content: CustomCard(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
               children: [
@@ -999,12 +1217,24 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
                 _buildSettingsTile(
                   context: context,
                   icon: Icons.groups_rounded,
-                  color: Colors.deepPurpleAccent,
-                  title: 'Join the Discussion',
+                  color: Colors.indigoAccent,
+                  title: 'Join the Community',
                   subtitle: 'Ideas, feedback, and general questions',
                   onTap: () {
                     _launchURL(
-                      'https://github.com/themadbrogrammers/DeBunk/discussions',
+                      'https://github.com/heyharit/DeBunk/discussions',
+                    );
+                  },
+                ),
+                _buildSettingsTile(
+                  context: context,
+                  icon: Icons.code_rounded,
+                  color: Colors.deepPurpleAccent,
+                  title: 'Fork & Contribute',
+                  subtitle: 'Check source code, fork repo & build with us',
+                  onTap: () {
+                    _launchURL(
+                      'https://github.com/heyharit/DeBunk',
                     );
                   },
                 ),
@@ -1016,7 +1246,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
                   subtitle: 'Find a bug? Let us know on GitHub',
                   onTap: () {
                     _launchURL(
-                      'https://github.com/themadbrogrammers/DeBunk/issues',
+                      'https://github.com/heyharit/DeBunk/issues',
                     );
                   },
                 ),
@@ -1035,16 +1265,17 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               ],
             ),
           ),
-          const SizedBox(height: 28),
-
-          // --- About & Legal ---
-          _buildSectionHeader(
-            context,
-            'About & Legal',
-            Icons.info_rounded,
-            Colors.indigoAccent,
           ),
-          CustomCard(
+
+          // --- About & Legal (Collapsible) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'about',
+            title: 'About & Legal',
+            icon: Icons.info_rounded,
+            color: Colors.indigoAccent,
+            collapsedSubtitle: '$_appVersion • Updates & legal',
+            content: CustomCard(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Column(
               children: [
@@ -1073,7 +1304,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
                       ? null
                       : () async {
                           setState(() => _isCheckingUpdate = true);
-                          final result = await coordinator.checkAppUpdate();
+                          final result = await coordinator.checkAppUpdate(allowCache: false);
                           if (!mounted) return;
                           setState(() => _isCheckingUpdate = false);
 
@@ -1133,28 +1364,29 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               ],
             ),
           ),
-          const SizedBox(height: 28),
-
-          // --- DANGER ZONE ---
-          _buildSectionHeader(
-            context,
-            'Danger Zone',
-            Icons.warning_rounded,
-            Colors.redAccent,
           ),
-          CustomCard(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _buildSettingsTile(
-              context: context,
-              icon: Icons.delete_forever_rounded,
-              color: Colors.red.shade700,
-              title: 'Reset All Settings',
-              titleColor: Colors.red.shade700,
-              subtitle: 'Restores all settings to their defaults',
-              onTap: () => _showResetConfirmation(context, settingsProvider),
+
+          // --- Danger Zone (Collapsible) ---
+          _buildCollapsibleSection(
+            context: context,
+            sectionKey: 'danger',
+            title: 'Danger Zone',
+            icon: Icons.warning_rounded,
+            color: Colors.redAccent,
+            collapsedSubtitle: 'Reset all settings to defaults',
+            content: CustomCard(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: _buildSettingsTile(
+                context: context,
+                icon: Icons.delete_forever_rounded,
+                color: Colors.red.shade700,
+                title: 'Reset All Settings',
+                titleColor: Colors.red.shade700,
+                subtitle: 'Restores all settings to their defaults',
+                onTap: () => _showResetConfirmation(context, settingsProvider),
+              ),
             ),
           ),
-
           const SizedBox(height: 40), // Extra space before footer
           // ✨ FIX: The footer is now safely at the very bottom of the list!
           SafeArea(
@@ -1382,7 +1614,9 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
     bool enableTileTap = true,
   }) {
     final theme = Theme.of(context);
-    return ListTile(
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
@@ -1406,6 +1640,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
               onChanged(!value);
             }
           : null,
+      ),
     );
   }
 
@@ -1420,7 +1655,9 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
     required Function(T?) onChanged,
   }) {
     final theme = Theme.of(context);
-    return ListTile(
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
@@ -1442,6 +1679,7 @@ class SettingsPageState extends State<SettingsPage> with ScrollToTopMixin {
           onChanged(value);
         }
       },
+      ),
     );
   }
 }

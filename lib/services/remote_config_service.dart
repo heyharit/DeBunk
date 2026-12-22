@@ -114,7 +114,7 @@ class RemoteConfigService with ChangeNotifier {
           fetchTimeout: const Duration(seconds: 10),
           // This controls how long the app uses a cached value before
           // trying to fetch a new one.
-          minimumFetchInterval: Duration(minutes: 15),
+          minimumFetchInterval: kDebugMode ? Duration.zero : const Duration(minutes: 15),
           // minimumFetchInterval: Duration.zero,
         ),
       );

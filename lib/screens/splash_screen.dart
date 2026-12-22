@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:bunkmate/screens/main_screen.dart';
-import 'package:bunkmate/services/ad_service.dart';
 import 'package:bunkmate/services/remote_config_service.dart';
 import 'package:bunkmate/settings/settings_coordinator.dart';
 import 'package:bunkmate/helpers/update_result.dart';
@@ -20,12 +19,9 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
   late final AnimationController _controller;
-  // bool _animationFinished = false;
-  // bool _minimumTimePassed = false;
 
-  // Adjust duration as needed (e.g., 2-3 seconds total)
-  final int _minSplashTimeMs = 1600; // Minimum time splash is visible
-  final int _lottieDurationMs = 1500; // Expected duration of Lottie animation
+  // Expected duration of Lottie animation
+  final int _lottieDurationMs = 1500;
 
   @override
   void initState() {
@@ -60,17 +56,24 @@ class _SplashScreenState extends State<SplashScreen>
     // 🔥 HARD FETCH — NO CACHE
     await RemoteConfigService.instance.fetchAndActivate();
     final result = await coordinator.checkAppUpdate(allowCache: false);
-    // final result = await coordinator.checkAppUpdate();
 
     if (!mounted) return;
 
     if (result == UpdateResult.force) {
-      _showForceUpdateDialog();
-      return;
+      await _showUpdateDialog(isForce: true);
+      return; // 🛑 HARD STOP for force update
     }
 
-    // await Future.delayed(Duration(milliseconds: _minSplashTimeMs));
+    if (result == UpdateResult.optional) {
+      // 🌟 Show update popup for optional update; user can choose 'Later' or 'Get it Now'
+      await _showUpdateDialog(isForce: false);
+      if (!mounted) return;
+    }
 
+    await _proceedToApp();
+  }
+
+  Future<void> _proceedToApp() async {
     if (!mounted) return;
 
     // ✅ Always request notification permission at first launch
@@ -78,6 +81,8 @@ class _SplashScreenState extends State<SplashScreen>
     // zero notifications will ever appear regardless of scheduling.
     await NotificationService.init();
     await NotificationService.requestPermissionIfNeeded();
+
+    if (!mounted) return;
 
     Navigator.pushReplacement(
       context,
@@ -91,36 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
     unawaited(RemoteConfigService.instance.fetchAndActivate());
   }
 
-  // Future<void> _boot() async {
-  //   final coordinator = SettingsCoordinator();
-  //   // await RemoteConfigService.instance.init();
-
-  //   final result = await coordinator.checkAppUpdate();
-
-  //   if (!mounted) return;
-
-  //   if (result == UpdateResult.force) {
-  //     _showForceUpdateDialog();
-  //     return; // 🚫 HARD STOP
-  //   }
-
-  //   await Future.delayed(Duration(milliseconds: _minSplashTimeMs));
-
-  //   if (!mounted) return;
-
-  //   Navigator.pushReplacement(
-  //     context,
-  //     PageRouteBuilder(
-  //       pageBuilder: (_, __, ___) => const MainScreen(),
-  //       transitionDuration: const Duration(milliseconds: 600),
-  //       transitionsBuilder: (_, animation, __, child) =>
-  //           FadeTransition(opacity: animation, child: child),
-  //     ),
-  //   );
-  //   // unawaited(RemoteConfigService.instance.fetchAndActivate());
-  // }
-
-  void _showForceUpdateDialog() {
+  Future<void> _showUpdateDialog({required bool isForce}) async {
     final remote = RemoteConfigService.instance;
 
     final updateUrl = remote.getString('update_url');
@@ -131,156 +107,262 @@ class _SplashScreenState extends State<SplashScreen>
         ? remote.whatsNewTitle
         : 'What’s New ✨';
 
-    showDialog(
+    await showDialog(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: !isForce,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         final isDark = theme.brightness == Brightness.dark;
 
-        return WillPopScope(
-          onWillPop: () async => false,
+        return PopScope(
+          canPop: !isForce,
           child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(26),
             ),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: isDark
-                      ? [
-                          Colors.red.shade900.withOpacity(0.45),
-                          Colors.orange.shade800.withOpacity(0.18),
-                        ]
-                      : [
-                          Colors.red.shade100.withOpacity(0.75),
-                          Colors.orange.shade50.withOpacity(0.35),
-                        ],
-                ),
-                borderRadius: BorderRadius.circular(26),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.84,
+                maxWidth: 420,
               ),
-              child: SingleChildScrollView(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isForce
+                        ? (isDark
+                            ? [
+                                Colors.red.shade900.withValues(alpha: 0.45),
+                                Colors.orange.shade800.withValues(alpha: 0.18),
+                              ]
+                            : [
+                                Colors.red.shade100.withValues(alpha: 0.75),
+                                Colors.orange.shade50.withValues(alpha: 0.35),
+                              ])
+                        : (isDark
+                            ? [
+                                Colors.green.shade900.withValues(alpha: 0.35),
+                                Colors.teal.shade800.withValues(alpha: 0.15),
+                              ]
+                            : [
+                                Colors.green.shade100.withValues(alpha: 0.6),
+                                Colors.teal.shade50.withValues(alpha: 0.3),
+                              ]),
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // 🔥 ICON
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.red.withOpacity(0.18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.red.withOpacity(0.35),
-                            blurRadius: 22,
-                            spreadRadius: 2,
+                    // 📜 Scrollable content (Header + Changelog)
+                    Flexible(
+                      child: Scrollbar(
+                        thumbVisibility: whatsNewItems.length > 2,
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(22, 26, 22, 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 🔥 ICON
+                              Container(
+                                padding: const EdgeInsets.all(18),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: (isForce ? Colors.red : Colors.green)
+                                      .withValues(alpha: 0.18),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (isForce ? Colors.red : Colors.green)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 22,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  Icons.system_update_alt_rounded,
+                                  size: 40,
+                                  color: isForce ? Colors.redAccent : Colors.green,
+                                ),
+                              ),
+
+                              const SizedBox(height: 18),
+
+                              // 🔥 TITLE
+                              Text(
+                                isForce ? 'Update Required' : 'Update Available ✨',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: isForce
+                                      ? Colors.redAccent
+                                      : (isDark
+                                          ? Colors.greenAccent.shade400
+                                          : Colors.green.shade800),
+                                  letterSpacing: 0.3,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+
+                              const SizedBox(height: 6),
+
+                              Text(
+                                isForce
+                                    ? 'This version of DeBunk is no longer supported.'
+                                    : 'A new version of DeBunk is ready with exciting updates & improvements!',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.hintColor,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // VERSION BADGE
+                              if (latestVersion.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: (isForce ? Colors.red : Colors.green)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
+                                  child: Text(
+                                    'Latest version $latestVersion',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: isForce
+                                          ? Colors.red.shade300
+                                          : (isDark
+                                              ? Colors.greenAccent.shade200
+                                              : Colors.green.shade700),
+                                    ),
+                                  ),
+                                ),
+
+                              // WHAT'S NEW
+                              if (whatsNewItems.isNotEmpty) ...[
+                                const SizedBox(height: 20),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    whatsNewTitle,
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                WhatsNewList(items: whatsNewItems),
+                              ],
+                            ],
                           ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.system_update_alt_rounded,
-                        size: 42,
-                        color: Colors.redAccent,
+                        ),
                       ),
                     ),
 
-                    const SizedBox(height: 22),
-
-                    // 🔥 TITLE
-                    Text(
-                      'Update Required',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.redAccent,
-                        letterSpacing: 0.3,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    Text(
-                      'This version of DeBunk is no longer supported.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.hintColor,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // VERSION BADGE
-                    if (latestVersion.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Text(
-                          'Latest version $latestVersion',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.red.shade300,
-                          ),
-                        ),
-                      ),
-
-                    const SizedBox(height: 20),
-
-                    // WHAT'S NEW
-                    if (whatsNewItems.isNotEmpty) ...[
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          whatsNewTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      WhatsNewList(items: whatsNewItems),
-                      const SizedBox(height: 22),
-                    ],
-
-                    // ACTION BUTTON
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.flash_on_rounded),
-                        label: const Text(
-                          'Update Now',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red.shade600,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          elevation: 6,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        onPressed: () async {
-                          if (updateUrl.isNotEmpty) {
-                            await launchUrl(
-                              Uri.parse(updateUrl),
-                              mode: LaunchMode.externalApplication,
-                            );
-                          }
-                        },
-                      ),
+                    // 🔘 Pinned Action Buttons (Always visible and accessible)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
+                      child: isForce
+                          ? SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                icon: const Icon(Icons.flash_on_rounded),
+                                label: const Text(
+                                  'Update Now ⚡',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.red.shade600,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  elevation: 6,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                onPressed: () async {
+                                  if (updateUrl.isNotEmpty) {
+                                    final uri = Uri.tryParse(updateUrl);
+                                    if (uri != null) {
+                                      await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    style: OutlinedButton.styleFrom(
+                                      padding:
+                                          const EdgeInsets.symmetric(vertical: 14),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Later',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    icon: const Icon(
+                                      Icons.download_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Get it Now 🤟🏻',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.green.shade600,
+                                      foregroundColor: Colors.white,
+                                      padding:
+                                          const EdgeInsets.symmetric(vertical: 14),
+                                      elevation: 4,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    onPressed: () async {
+                                      if (updateUrl.isNotEmpty) {
+                                        final uri = Uri.tryParse(updateUrl);
+                                        if (uri != null) {
+                                          await launchUrl(
+                                            uri,
+                                            mode: LaunchMode.externalApplication,
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ),

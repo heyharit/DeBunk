@@ -1,22 +1,19 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bunkmate/providers/attendance_provider.dart';
-import 'package:bunkmate/providers/theme_provider.dart';
 import 'package:bunkmate/providers/ad_provider.dart';
-import 'package:bunkmate/providers/premium_provider.dart';
 import 'package:bunkmate/navigation/app_visibility_service.dart';
 import 'package:bunkmate/navigation/route_observer.dart';
 import 'package:bunkmate/mixins/scroll_to_top_mixin.dart';
 import 'package:bunkmate/coordinators/home_launch_coordinator.dart';
 import 'package:bunkmate/services/app_links_service.dart';
+import 'package:bunkmate/widgets/event_attendance_card.dart';
 
 // New internal imports
 import 'home_logic.dart';
 import 'home_visuals.dart';
-import 'home_helpers.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -30,6 +27,13 @@ class HomePageState extends State<HomePage> with ScrollToTopMixin {
   final TextEditingController targetPercentController = TextEditingController();
   final TextEditingController rawDataController = TextEditingController();
   final FocusNode targetFocusNode = FocusNode();
+
+  // --- Quick Numbers Mode State ---
+  int inputMode = 0; // 0 = Paste ERP Data, 1 = Quick Numbers
+  int quickNumbersMode = 0; // 0 = Present & Total, 1 = Present & Absent, 2 = Absent & Total
+  final TextEditingController quickPresentController = TextEditingController();
+  final TextEditingController quickAbsentController = TextEditingController();
+  final TextEditingController quickTotalController = TextEditingController();
 
   // --- State Flags ---
   bool showRawDataInput = false;
@@ -79,6 +83,12 @@ class HomePageState extends State<HomePage> with ScrollToTopMixin {
 
   void setActive(bool value) {
     isActive = value;
+  }
+
+  void updateState(VoidCallback fn) {
+    if (mounted) {
+      setState(fn);
+    }
   }
 
   @override
@@ -151,6 +161,9 @@ class HomePageState extends State<HomePage> with ScrollToTopMixin {
     targetPercentController.dispose();
     rawDataController.dispose();
     targetFocusNode.dispose();
+    quickPresentController.dispose();
+    quickAbsentController.dispose();
+    quickTotalController.dispose();
     super.dispose();
   }
 
@@ -175,6 +188,8 @@ class HomePageState extends State<HomePage> with ScrollToTopMixin {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     HomeVisuals.buildInputCard(this, context, provider),
+                    const SizedBox(height: 12),
+                    const EventAttendanceCard(),
                     if (provider.rawData.isEmpty)
                       HomeVisuals.buildEmptyState(context),
                     const SizedBox(height: 16),

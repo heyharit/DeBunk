@@ -2,7 +2,6 @@ import 'dart:ui' as dart_ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import 'package:collection/collection.dart'; // ✨ For firstWhereOrNull
 
 import 'package:bunkmate/providers/attendance_provider.dart';
@@ -293,7 +292,6 @@ class PlannerPageState extends State<PlannerPage>
       _plannerInteractions++;
     }
 
-    final customCalcResult = provider.calculateCustomMissable();
 
     return SingleChildScrollView(
       controller: scrollController,
@@ -308,88 +306,8 @@ class PlannerPageState extends State<PlannerPage>
           // ✨ THE NEW INTERACTIVE TIMELINE
           _buildTodaysClassesSection(context, provider, theme),
           const SizedBox(height: 24),
-          // 📅 QUICK NAVIGATION ROW
-          Row(
-            children: [
-              Expanded(
-                child: _buildQuickLinkCard(
-                  context: context,
-                  theme: theme,
-                  icon: Icons.edit_calendar_rounded,
-                  color: Colors.blueAccent,
-                  title: 'Sem Calendar',
-                  trailing: GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      provider.setUseSemCalendar(!provider.useSemCalendar);
-                      if (provider.useSemCalendar) {
-                        showTopToast("Data linked to Sem Calendar");
-                      }
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: provider.useSemCalendar
-                            ? Colors.blueAccent.withOpacity(0.15)
-                            : theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: provider.useSemCalendar
-                              ? Colors.blueAccent.withOpacity(0.5)
-                              : theme.dividerColor.withOpacity(0.2),
-                          width: provider.useSemCalendar ? 1.5 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            provider.useSemCalendar ? Icons.link_rounded : Icons.link_off_rounded,
-                            size: 14,
-                            color: provider.useSemCalendar ? Colors.blueAccent : theme.hintColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            provider.useSemCalendar ? 'ON' : 'OFF',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              color: provider.useSemCalendar ? Colors.blueAccent : theme.hintColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const GlobalCalendarScreen()),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildQuickLinkCard(
-                  context: context,
-                  theme: theme,
-                  icon: Icons.auto_awesome_rounded,
-                  color: Colors.deepPurpleAccent,
-                  title: 'Sem Plan',
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SemPlannerScreen()),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+          // 📅 SEMESTER HUB (EQUAL-HEIGHT TWIN POWER CARDS)
+          _buildSemesterHub(context, provider, theme),
           const SizedBox(height: 24),
 
           // 🔮 PROJECTION (Whole Screen Width)
@@ -996,45 +914,301 @@ class PlannerPageState extends State<PlannerPage>
   }
 
   // --- STYLING HELPERS ---
-  Widget _buildQuickLinkCard({
-    required BuildContext context,
-    required ThemeData theme,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required VoidCallback onTap,
-    Widget? trailing,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: CustomCard(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(14),
+  Widget _buildSemesterHub(
+    BuildContext context,
+    AttendanceProvider provider,
+    ThemeData theme,
+  ) {
+    final isDark = theme.brightness == Brightness.dark;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 📅 SEMESTER CALENDAR CARD
+          Expanded(
+            child: CustomCard(
+              padding: const EdgeInsets.all(14),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const GlobalCalendarScreen()),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.blueAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.calendar_month_rounded,
+                          color: Colors.blueAccent,
+                          size: 20,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: provider.useSemCalendar
+                              ? Colors.blueAccent.withOpacity(0.12)
+                              : (isDark
+                                  ? Colors.white.withOpacity(0.04)
+                                  : Colors.black.withOpacity(0.04)),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: provider.useSemCalendar
+                                ? Colors.blueAccent.withOpacity(0.3)
+                                : theme.dividerColor.withOpacity(0.15),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (provider.useSemCalendar) ...[
+                              Container(
+                                width: 5,
+                                height: 5,
+                                decoration: const BoxDecoration(
+                                  color: Colors.greenAccent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              provider.useSemCalendar ? 'SYNCED' : 'The GOD',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: provider.useSemCalendar
+                                    ? Colors.blueAccent
+                                    : theme.hintColor.withOpacity(0.7),
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sem Calendar',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        provider.useSemCalendar ? 'Auto-synced dates' : 'Holidays & schedule',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.hintColor.withOpacity(0.8),
+                          fontSize: 11,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      final next = !provider.useSemCalendar;
+                      provider.setUseSemCalendar(next);
+                      if (next) {
+                        showTopToast("Data linked to Sem Calendar 📅");
+                      } else {
+                        showTopToast("Switched to manual projection ✏️");
+                      }
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: provider.useSemCalendar
+                            ? Colors.blueAccent.withOpacity(0.15)
+                            : (isDark
+                                ? Colors.white.withOpacity(0.04)
+                                : Colors.black.withOpacity(0.03)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: provider.useSemCalendar
+                              ? Colors.blueAccent.withOpacity(0.5)
+                              : theme.dividerColor.withOpacity(0.2),
+                          width: provider.useSemCalendar ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            provider.useSemCalendar
+                                ? Icons.link_rounded
+                                : Icons.link_off_rounded,
+                            size: 13,
+                            color: provider.useSemCalendar
+                                ? Colors.blueAccent
+                                : theme.hintColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              provider.useSemCalendar ? 'Linked: ON' : 'Link: OFF',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                                color: provider.useSemCalendar
+                                    ? Colors.blueAccent
+                                    : theme.hintColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              child: Icon(icon, color: color, size: 24),
             ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(width: 12),
+          // 🚀 SEMESTER PLAN CARD
+          Expanded(
+            child: CustomCard(
+              padding: const EdgeInsets.all(14),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SemPlannerScreen()),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.deepPurpleAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.map_rounded,
+                          color: Colors.deepPurpleAccent,
+                          size: 20,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.deepPurpleAccent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.deepPurpleAccent.withOpacity(0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: const Text(
+                          '360° PLAN',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.deepPurpleAccent,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sem Plan',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Bunk & exam roadmap',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.hintColor.withOpacity(0.8),
+                          fontSize: 11,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurpleAccent.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.deepPurpleAccent.withOpacity(0.5),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.bolt_rounded,
+                          size: 14,
+                          color: Colors.deepPurpleAccent,
+                        ),
+                        SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Simulate ➔',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Colors.deepPurpleAccent,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(height: 8),
-              trailing,
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

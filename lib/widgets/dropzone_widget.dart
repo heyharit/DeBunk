@@ -12,9 +12,8 @@ import 'package:bunkmate/helpers/toast_helper.dart';
 class DropzoneWidget extends StatelessWidget {
   const DropzoneWidget({super.key});
 
-  Future<void> _pickFile(BuildContext context) async {
+  static Future<void> pickFile(BuildContext context) async {
     final provider = Provider.of<AttendanceProvider>(context, listen: false);
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
     String rawContent = ''; // Declare here to be accessible later
 
     try {
@@ -100,7 +99,7 @@ class DropzoneWidget extends StatelessWidget {
             List<String> csvRows = [];
             for (var row in sheet.rows) {
               List<String?> stringRow = row.map((cellData) {
-                dynamic value = (cellData as excel.Data?)?.value;
+                dynamic value = cellData?.value;
                 if (value == null) return '';
                 if (value is double && value == value.truncateToDouble()) {
                   return value.toInt().toString();
@@ -167,7 +166,7 @@ class DropzoneWidget extends StatelessWidget {
     final isDarkMode = theme.brightness == Brightness.dark;
 
     return InkWell(
-      onTap: () => _pickFile(context),
+      onTap: () => pickFile(context),
       borderRadius: BorderRadius.circular(12.0), // Match decoration radius
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),

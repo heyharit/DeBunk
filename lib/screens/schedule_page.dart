@@ -1272,43 +1272,15 @@ class _SchedulePageState extends State<SchedulePage> {
                           const SizedBox(height: 16),
 
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 flex: 3,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary
-                                        .withOpacity(0.05),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 4,
-                                    ),
-                                    title: const Text(
-                                      'Start Time',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      selectedTime == null
-                                          ? 'Select time'
-                                          : selectedTime!.format(context),
-                                      style: TextStyle(
-                                        color: selectedTime == null
-                                            ? theme.hintColor
-                                            : theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    trailing: Icon(
-                                      Icons.access_time_filled_rounded,
-                                      color: theme.colorScheme.primary,
-                                      size: 20,
-                                    ),
+                                child: Material(
+                                  color: theme.colorScheme.primary.withOpacity(0.05),
+                                  borderRadius: BorderRadius.circular(16),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
                                     onTap: () async {
                                       final time = await showTimePicker(
                                         context: context,
@@ -1321,28 +1293,77 @@ class _SchedulePageState extends State<SchedulePage> {
                                         );
                                       }
                                     },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 11,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.access_time_filled_rounded,
+                                            color: theme.colorScheme.primary,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  'Start Time',
+                                                  style: TextStyle(
+                                                    color: theme.hintColor,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  selectedTime == null
+                                                      ? 'Select time'
+                                                      : selectedTime!
+                                                          .format(context),
+                                                  style: TextStyle(
+                                                    color: selectedTime == null
+                                                        ? theme.hintColor
+                                                        : theme.colorScheme.primary,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 13,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 10),
 
-                              // ✨ NEW: Duration Dropdown!
+                              // Duration Dropdown
                               Expanded(
                                 flex: 2,
                                 child: DropdownButtonFormField<int>(
                                   value: selectedDuration,
+                                  isExpanded: true,
                                   decoration: InputDecoration(
                                     labelText: 'Duration',
                                     labelStyle: const TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                      fontSize: 12,
                                     ),
                                     filled: true,
                                     fillColor: theme.colorScheme.primary
                                         .withOpacity(0.05),
                                     contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 15,
+                                      horizontal: 10,
+                                      vertical: 10,
                                     ),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(16),
@@ -1357,10 +1378,15 @@ class _SchedulePageState extends State<SchedulePage> {
                                       .map(
                                         (e) => DropdownMenuItem(
                                           value: e,
-                                          child: Text(
-                                            '$e hr${e > 1 ? 's' : ''}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerLeft,
+                                            child: Text(
+                                              '$e hr${e > 1 ? 's' : ''}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
                                             ),
                                           ),
                                         ),

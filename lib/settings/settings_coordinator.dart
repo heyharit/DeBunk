@@ -60,6 +60,44 @@ class SettingsCoordinator {
   // }
   static const updateCacheTTL = Duration(hours: 6);
 
+  /// Returns true if [remote] is semantically newer than [current] (e.g. '1.3.8' > '1.3.7').
+  /// Handles prefixes like 'v'/'V', build numbers ('+38'), and pre-release tags ('-beta').
+  static bool isVersionGreater(String remote, String current) {
+    String clean(String v) {
+      var s = v.trim();
+      if (s.startsWith('v') || s.startsWith('V')) {
+        s = s.substring(1).trim();
+      }
+      return s.split('+').first.split('-').first.trim();
+    }
+
+    final cleanRemote = clean(remote);
+    final cleanCurrent = clean(current);
+
+    if (cleanRemote.isEmpty || cleanCurrent.isEmpty) return false;
+
+    final remoteParts = cleanRemote
+        .split('.')
+        .map((e) => int.tryParse(e) ?? 0)
+        .toList();
+    final currentParts = cleanCurrent
+        .split('.')
+        .map((e) => int.tryParse(e) ?? 0)
+        .toList();
+
+    final maxLen = remoteParts.length > currentParts.length
+        ? remoteParts.length
+        : currentParts.length;
+
+    for (int i = 0; i < maxLen; i++) {
+      final r = i < remoteParts.length ? remoteParts[i] : 0;
+      final c = i < currentParts.length ? currentParts[i] : 0;
+      if (r > c) return true;
+      if (r < c) return false;
+    }
+    return false;
+  }
+
   Future<UpdateResult> checkAppUpdate({bool allowCache = true}) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -69,6 +107,7 @@ class SettingsCoordinator {
     final cachedResult = prefs.getString(UpdateCacheKeys.result);
     final checkedAtMs = prefs.getInt(UpdateCacheKeys.checkedAt);
     final cachedBuild = prefs.getString('cached_build_number');
+    final cachedVersion = prefs.getString('cached_version_name');
 
     // ----------------------------
     // 2️⃣ Get current app version
@@ -76,15 +115,18 @@ class SettingsCoordinator {
     final info = await PackageInfo.fromPlatform();
     final currentBuild = info.buildNumber;
     final currentCode = int.tryParse(currentBuild) ?? 0;
+    final currentVersion = info.version;
 
     // ----------------------------
     // 3️⃣ Invalidate cache on update
     // ----------------------------
-    if (cachedBuild != currentBuild) {
+    if (cachedBuild != currentBuild || cachedVersion != currentVersion) {
       await prefs.remove(UpdateCacheKeys.result);
       await prefs.remove(UpdateCacheKeys.checkedAt);
       await prefs.remove(UpdateCacheKeys.latestCode);
+      await prefs.remove('cached_latest_name');
       await prefs.setString('cached_build_number', currentBuild);
+      await prefs.setString('cached_version_name', currentVersion);
     }
 
     // ----------------------------
@@ -93,7 +135,8 @@ class SettingsCoordinator {
     if (allowCache &&
         cachedResult != null &&
         checkedAtMs != null &&
-        cachedBuild == currentBuild) {
+        cachedBuild == currentBuild &&
+        cachedVersion == currentVersion) {
       final checkedAt = DateTime.fromMillisecondsSinceEpoch(checkedAtMs);
 
       if (DateTime.now().difference(checkedAt) < updateCacheTTL) {
@@ -104,23 +147,28 @@ class SettingsCoordinator {
     // ----------------------------
     // 5️⃣ Live remote fetch
     // ----------------------------
-    // if (!allowCache) {
-    // await RemoteConfigService.instance.fetchAndActivate();
-    // }
+    if (!allowCache) {
+      await RemoteConfigService.instance.fetchAndActivate();
+    }
 
     final remote = RemoteConfigService.instance;
 
     final minSupported = remote.minSupportedVersion;
     final latestCode = remote.getInt('latest_version_code');
+    final latestName = remote.getString('latest_version_name');
     final forceFlag = remote.getBool('force_update');
+
+    final bool isCodeNewer = latestCode > currentCode && latestCode > 0;
+    final bool isNameNewer = isVersionGreater(latestName, currentVersion);
+    final bool hasNewerVersion = isCodeNewer || isNameNewer;
 
     late UpdateResult result;
 
-    if (currentCode < minSupported) {
+    if (minSupported > 0 && currentCode < minSupported) {
       result = UpdateResult.force;
-    } else if (forceFlag && currentCode < latestCode) {
+    } else if (forceFlag && hasNewerVersion) {
       result = UpdateResult.force;
-    } else if (currentCode < latestCode) {
+    } else if (hasNewerVersion) {
       result = UpdateResult.optional;
     } else {
       result = UpdateResult.none;
@@ -138,6 +186,7 @@ class SettingsCoordinator {
       DateTime.now().millisecondsSinceEpoch,
     );
     await prefs.setInt(UpdateCacheKeys.latestCode, latestCode);
+    await prefs.setString('cached_latest_name', latestName);
 
     return result;
   }

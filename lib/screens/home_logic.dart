@@ -37,6 +37,62 @@ class HomeLogic {
     if (state.rawDataController.text.isEmpty && provider.rawData.isNotEmpty) {
       state.rawDataController.text = provider.rawData;
     }
+
+    if (provider.rawData.startsWith('DIRECT_ENTRY:') ||
+        provider.rawData.startsWith('MANUAL:')) {
+      final pMatch = RegExp(r'present=([\d.]+)').firstMatch(provider.rawData);
+      final aMatch = RegExp(r'absent=([\d.]+)').firstMatch(provider.rawData);
+      final tMatch = RegExp(r'total=([\d.]+)').firstMatch(provider.rawData);
+      if (pMatch != null) {
+        state.quickPresentController.text =
+            _formatNum(double.tryParse(pMatch.group(1)!) ?? 0);
+      }
+      if (aMatch != null) {
+        state.quickAbsentController.text =
+            _formatNum(double.tryParse(aMatch.group(1)!) ?? 0);
+      }
+      if (tMatch != null) {
+        state.quickTotalController.text =
+            _formatNum(double.tryParse(tMatch.group(1)!) ?? 0);
+      }
+      state.inputMode = 1;
+    } else if (provider.result.dataParsedSuccessfully &&
+        provider.result.totalConducted > 0) {
+      if (state.quickPresentController.text.isEmpty) {
+        state.quickPresentController.text =
+            _formatNum(provider.result.totalPresent);
+      }
+      if (state.quickAbsentController.text.isEmpty) {
+        state.quickAbsentController.text =
+            _formatNum(provider.result.totalAbsent);
+      }
+      if (state.quickTotalController.text.isEmpty) {
+        state.quickTotalController.text =
+            _formatNum(provider.result.totalConducted);
+      }
+    }
+  }
+
+  static void handleDirectCalculate({
+    required HomePageState state,
+    required double present,
+    required double absent,
+    required double total,
+  }) {
+    FocusScope.of(state.context).unfocus();
+    commitTargetPercentage(state);
+
+    final provider = state.context.read<AttendanceProvider>();
+    final formatted =
+        'DIRECT_ENTRY:present=$present,absent=$absent,total=$total';
+    state.rawDataController.text = formatted;
+    provider.setRawData(formatted, newFileName: 'Quick Calculator');
+    showTopToast('⚡ Standing calculated!');
+  }
+
+  static String _formatNum(double val) {
+    if (val % 1 == 0) return val.toInt().toString();
+    return val.toString();
   }
 
   static void handleCalculate(HomePageState state) {

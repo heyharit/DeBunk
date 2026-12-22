@@ -4,8 +4,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 class UnrecognizedFormatCard extends StatelessWidget {
   final String? rawData;
+  final VoidCallback? onUseQuickCalculator;
 
-  const UnrecognizedFormatCard({super.key, required this.rawData});
+  const UnrecognizedFormatCard({
+    super.key,
+    required this.rawData,
+    this.onUseQuickCalculator,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +208,29 @@ class UnrecognizedFormatCard extends StatelessWidget {
             //     ),
             //   ],
             // ),
+            if (onUseQuickCalculator != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.calculate_rounded, size: 20),
+                  label: const Text(
+                    "Enter Numbers Directly (Quick Calculator)",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    onUseQuickCalculator?.call();
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Expanded(
@@ -308,6 +336,7 @@ class UnrecognizedFormatCard extends StatelessWidget {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Unable to open mail app")));

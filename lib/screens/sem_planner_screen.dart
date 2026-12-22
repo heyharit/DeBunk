@@ -5,6 +5,8 @@ import 'package:bunkmate/providers/attendance_provider.dart';
 import 'package:bunkmate/planner/sem_planner_engine.dart';
 import 'package:bunkmate/services/hive_service.dart';
 import 'package:intl/intl.dart';
+import 'package:bunkmate/screens/global_calendar_screen.dart';
+import 'package:bunkmate/screens/schedule_page.dart';
 
 class SemPlannerScreen extends StatefulWidget {
   const SemPlannerScreen({super.key});
@@ -42,6 +44,7 @@ class _SemPlannerScreenState extends State<SemPlannerScreen> {
       );
       setState(() {
         _planResult = result;
+        _error = null;
         _isLoading = false;
       });
     } catch (e) {
@@ -210,23 +213,42 @@ class _SemPlannerScreenState extends State<SemPlannerScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.calendar_today_rounded, size: 64, color: Colors.grey),
-                        const SizedBox(height: 16),
-                        Text(
-                          "Planner Unavailable",
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.blueAccent.withOpacity(0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.calendar_month_rounded,
+                            size: 52,
+                            color: Colors.blueAccent,
+                          ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 20),
+                        Text(
+                          "Setup Required",
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         Text(
                           _error!.replaceAll("Exception: ", ""),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: theme.hintColor),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.hintColor,
+                            height: 1.45,
+                          ),
                         ),
+                        const SizedBox(height: 28),
+                        ..._buildActionButtons(context, theme),
                       ],
                     ),
                   ),
@@ -374,5 +396,126 @@ class _SemPlannerScreenState extends State<SemPlannerScreen> {
         ),
       ),
     );
+   }
+  List<Widget> _buildActionButtons(BuildContext context, ThemeData theme) {
+    final provider = Provider.of<AttendanceProvider>(context, listen: false);
+    final schedule = HiveService.getSchedule();
+    final bool isDatesEmpty = provider.semesterEndDate == null;
+    final bool isScheduleEmpty = schedule.isEmpty;
+
+    // Show button for whichever is empty, or if semester has ended
+    final bool showCalendarButton = isDatesEmpty || (_error != null && _error!.contains("ended"));
+    final bool showScheduleButton = isScheduleEmpty;
+
+    final List<Widget> buttons = [];
+
+    if (showCalendarButton) {
+      buttons.add(
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.blueAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            icon: const Icon(Icons.edit_calendar_rounded, size: 20),
+            label: const Text(
+              "Set Semester Dates",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            onPressed: () async {
+              HapticFeedback.lightImpact();
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const GlobalCalendarScreen()),
+              );
+              if (mounted) {
+                setState(() {
+                  _isLoading = true;
+                  _error = null;
+                });
+                _calculatePlan();
+              }
+            },
+          ),
+        ),
+      );
+    }
+
+    if (showCalendarButton && showScheduleButton) {
+      buttons.add(const SizedBox(height: 12));
+    }
+
+    if (showScheduleButton) {
+      buttons.add(
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: isDatesEmpty
+              ? OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.blueAccent, width: 1.5),
+                    foregroundColor: Colors.blueAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.schedule_rounded, size: 20),
+                  label: const Text(
+                    "Set Weekly Timetable",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  onPressed: () async {
+                    HapticFeedback.lightImpact();
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SchedulePage()),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _isLoading = true;
+                        _error = null;
+                      });
+                      _calculatePlan();
+                    }
+                  },
+                )
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.blueAccent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  icon: const Icon(Icons.schedule_rounded, size: 20),
+                  label: const Text(
+                    "Set Weekly Timetable",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  onPressed: () async {
+                    HapticFeedback.lightImpact();
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SchedulePage()),
+                    );
+                    if (mounted) {
+                      setState(() {
+                        _isLoading = true;
+                        _error = null;
+                      });
+                      _calculatePlan();
+                    }
+                  },
+                ),
+        ),
+      );
+    }
+
+    return buttons;
   }
 }

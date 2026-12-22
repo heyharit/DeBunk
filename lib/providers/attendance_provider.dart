@@ -38,6 +38,38 @@ class QuickLog {
   );
 }
 
+// ✨ NEW: Model for Fest / Event Attendance (e.g. Techpravah)
+class EventAttendance {
+  final String id;
+  final String name;
+  final double attendedHours;
+  final double totalHours;
+
+  EventAttendance({
+    required this.id,
+    required this.name,
+    required this.attendedHours,
+    required this.totalHours,
+  });
+
+  double get absentHours =>
+      (totalHours - attendedHours).clamp(0.0, double.infinity);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'attendedHours': attendedHours,
+    'totalHours': totalHours,
+  };
+
+  factory EventAttendance.fromJson(Map<String, dynamic> json) => EventAttendance(
+    id: json['id'] as String? ?? UniqueKey().toString(),
+    name: json['name'] as String? ?? 'College Fest',
+    attendedHours: (json['attendedHours'] as num?)?.toDouble() ?? 0.0,
+    totalHours: (json['totalHours'] as num?)?.toDouble() ?? 0.0,
+  );
+}
+
 class SaveSlot {
   String name;
   String type;
@@ -48,6 +80,7 @@ class SaveSlot {
   int projectionClassesPerWeek;
   int projectionDaysPerWeek;
   String gpaData;
+  String eventData;
   DateTime timestamp;
 
   SaveSlot({
@@ -60,6 +93,7 @@ class SaveSlot {
     required this.projectionClassesPerWeek,
     required this.projectionDaysPerWeek,
     this.gpaData = '',
+    this.eventData = '',
     required this.timestamp,
   });
 
@@ -73,6 +107,7 @@ class SaveSlot {
     'projectionClassesPerWeek': projectionClassesPerWeek,
     'projectionDaysPerWeek': projectionDaysPerWeek,
     'gpaData': gpaData,
+    'eventData': eventData,
     'timestamp': timestamp.toIso8601String(),
   };
 
@@ -86,6 +121,7 @@ class SaveSlot {
     projectionClassesPerWeek: json['projectionClassesPerWeek'] as int? ?? 35,
     projectionDaysPerWeek: json['projectionDaysPerWeek'] as int? ?? 6,
     gpaData: json['gpaData'] as String? ?? '',
+    eventData: json['eventData'] as String? ?? '',
     timestamp:
         DateTime.tryParse(json['timestamp'] as String? ?? '') ?? DateTime.now(),
   );
@@ -238,6 +274,10 @@ class AttendanceProvider extends ChangeNotifier {
   List<QuickLog> _quickLogs = [];
   List<QuickLog> get quickLogs => _quickLogs;
 
+  // ✨ NEW: Event / Fest Attendance State
+  List<EventAttendance> _eventAttendances = [];
+  List<EventAttendance> get eventAttendances => List.unmodifiable(_eventAttendances);
+
   // --- Vacation Impact based on Personal Leaves ---
   Map<String, dynamic>? get globalCalendarImpact {
     if (_personalLeaves.isEmpty || !result.dataParsedSuccessfully) return null;
@@ -358,6 +398,7 @@ class AttendanceProvider extends ChangeNotifier {
       loadSavedTargetOnly();
       loadProjectionSettings(); // ✨ Always load projection settings on startup
       _loadQuickLogs();
+      _loadEventAttendances();
       drainPendingNotificationLogs(); // ✨ Apply any Yes/No taps from notifications
     });
   }
@@ -399,6 +440,79 @@ class AttendanceProvider extends ChangeNotifier {
     final logsJson = jsonEncode(_quickLogs.map((e) => e.toJson()).toList());
     await _prefs!.setString('quick_logs', logsJson);
   }
+
+  // ✨ Event Attendance Load/Save Methods
+  Future<void> _loadEventAttendances() async {
+    await _ensurePrefs();
+    final raw = _prefs?.getString('saved_event_attendances');
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final List<dynamic> decoded = jsonDecode(raw);
+        _eventAttendances =
+            decoded.map((e) => EventAttendance.fromJson(e)).toList();
+      } catch (e) {
+        debugPrint("Error loading event attendances: $e");
+      }
+    }
+  }
+
+  Future<void> _saveEventAttendances() async {
+    await _ensurePrefs();
+    final encoded =
+        jsonEncode(_eventAttendances.map((e) => e.toJson()).toList());
+    await _prefs?.setString('saved_event_attendances', encoded);
+  }
+
+  Future<void> addOrUpdateEventAttendance({
+    String? id,
+    required String name,
+    required double attendedHours,
+    required double totalHours,
+  }) async {
+    final eventId = id ?? DateTime.now().millisecondsSinceEpoch.toString();
+    final newEvent = EventAttendance(
+      id: eventId,
+      name: name.trim().isEmpty ? 'College Fest' : name.trim(),
+      attendedHours: attendedHours,
+      totalHours: totalHours,
+    );
+
+    final existingIndex =
+        _eventAttendances.indexWhere((e) => e.id == eventId);
+    if (existingIndex >= 0) {
+      _eventAttendances[existingIndex] = newEvent;
+    } else {
+      _eventAttendances.add(newEvent);
+    }
+
+    await _saveEventAttendances();
+    if (_baseResult.dataParsedSuccessfully) {
+      _result = _applyQuickLogs(_baseResult);
+      WidgetService.updateWidgetData(_result);
+    }
+    notifyListeners();
+  }
+
+  Future<void> deleteEventAttendance(String id) async {
+    _eventAttendances.removeWhere((e) => e.id == id);
+    await _saveEventAttendances();
+    if (_baseResult.dataParsedSuccessfully) {
+      _result = _applyQuickLogs(_baseResult);
+      WidgetService.updateWidgetData(_result);
+    }
+    notifyListeners();
+  }
+
+  Future<void> clearAllEventAttendances() async {
+    _eventAttendances.clear();
+    await _saveEventAttendances();
+    if (_baseResult.dataParsedSuccessfully) {
+      _result = _applyQuickLogs(_baseResult);
+      WidgetService.updateWidgetData(_result);
+    }
+    notifyListeners();
+  }
+
 
   // ✨ Drain any attendance actions captured by notification Yes/No buttons
   // while the app was in the background.
@@ -488,7 +602,8 @@ class AttendanceProvider extends ChangeNotifier {
 
   // ✨ NEW: The Magical Math Layering Engine
   CalculationResult _applyQuickLogs(CalculationResult base) {
-    if (_quickLogs.isEmpty || !base.dataParsedSuccessfully) return base;
+    if (!base.dataParsedSuccessfully) return base;
+    if (_quickLogs.isEmpty && _eventAttendances.isEmpty) return base;
 
     // 1. Deep clone the stats so we don't permanently corrupt the base data
     Map<String, SubjectStatsDetailed> newStats = {};
@@ -504,6 +619,24 @@ class AttendanceProvider extends ChangeNotifier {
         initialAbsences: List.from(value.absences),
       );
     });
+
+    // 1.5. Layer manual event attendances (if not already parsed in base result)
+    for (final ev in _eventAttendances) {
+      final eventSubjectKey = "${ev.name} (Event)";
+      final alreadyParsed = newStats.keys.any((k) =>
+          k.toLowerCase() == eventSubjectKey.toLowerCase() ||
+          (k.toLowerCase().contains(ev.name.toLowerCase()) &&
+              k.toLowerCase().contains('(event)')));
+      if (alreadyParsed) continue;
+
+      newStats[eventSubjectKey] = SubjectStatsDetailed(
+        name: eventSubjectKey,
+        attended: ev.attendedHours,
+        conducted: ev.totalHours,
+        present: ev.attendedHours,
+        absent: ev.absentHours,
+      );
+    }
 
     // 2. Apply logs
     for (final log in _quickLogs) {
@@ -555,7 +688,8 @@ class AttendanceProvider extends ChangeNotifier {
 
       if (maxDrop < 0) {
         final deficit = (targetDecimal * totalConducted) - totalAttended;
-        requiredClasses = (deficit / (1 - targetDecimal)).ceil();
+        final exact = double.parse((deficit / (1 - targetDecimal)).toStringAsPrecision(10));
+        requiredClasses = exact.ceil();
         maxDrop = 0;
       }
     } else if (targetDecimal >= 1.0) {
@@ -649,6 +783,7 @@ class AttendanceProvider extends ChangeNotifier {
       projectionClassesPerWeek: _projectionClassesPerWeek,
       projectionDaysPerWeek: _projectionDaysPerWeek,
       gpaData: '',
+      eventData: jsonEncode(_eventAttendances.map((e) => e.toJson()).toList()),
       timestamp: DateTime.now(),
     );
 
@@ -711,6 +846,15 @@ class AttendanceProvider extends ChangeNotifier {
       _projectionClassesPerWeek = savedSlot.projectionClassesPerWeek;
       _projectionDaysPerWeek = savedSlot.projectionDaysPerWeek;
       _clearValidationState();
+
+      if (savedSlot.eventData.isNotEmpty) {
+        try {
+          final List<dynamic> decoded = jsonDecode(savedSlot.eventData);
+          _eventAttendances =
+              decoded.map((e) => EventAttendance.fromJson(e)).toList();
+          await _saveEventAttendances();
+        } catch (_) {}
+      }
 
       setRawData(savedSlot.attendanceData, newFileName: savedSlot.name);
       return true;
@@ -1253,6 +1397,7 @@ class AttendanceProvider extends ChangeNotifier {
 
   Future<bool> loadSavedData() async {
     await _ensurePrefs();
+    await _loadEventAttendances();
     final savedData = _prefs!.getString('lastRawData');
     final savedTarget = _prefs!.getInt('lastTargetPercentage');
 
@@ -1302,6 +1447,8 @@ class AttendanceProvider extends ChangeNotifier {
 
     _quickLogs.clear();
     await _saveQuickLogs();
+    _eventAttendances.clear();
+    await _prefs?.remove('saved_event_attendances');
 
     _targetPercentage = globalDefaultTarget;
     await _prefs?.remove('lastRawData');

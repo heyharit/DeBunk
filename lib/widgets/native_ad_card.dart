@@ -164,14 +164,16 @@ class _NativeAdCardState extends State<NativeAdCard> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
-          width: 1.5,
+          width: 1.0,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 340,
-        width: double.infinity,
-        child: AdWidget(ad: _nativeAd!),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: SizedBox(
+          height: 365,
+          width: double.infinity,
+          child: AdWidget(ad: _nativeAd!),
+        ),
       ),
     );
   }
